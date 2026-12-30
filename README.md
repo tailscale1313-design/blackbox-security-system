@@ -1,58 +1,58 @@
 # Blackbox Security System
 
-Blackbox Security System (MoneyRecon v1.0.0) is a single-file Python 3 CLI for non-invasive black-box web security auditing.
+Blackbox Security System (MoneyRecon v1.1.0) is a single-file Python 3 CLI for authorized, black-box TCP connect scanning.
 
-Blackbox Security System does not install an agent on the target, does not require root, does not require an API key, and does not modify the target. It only issues ordinary HTTP requests and a connect-mode port scan—the same traffic a browser and a normal visitor generate. It is suitable for auditing sites you own or have written permission to test.
+It is non-invasive: it does not install an agent, require root, require an API key, brute-force, send exploit payloads, probe application paths, or modify the target. It resolves the target, gathers limited certificate/WHOIS context when available, performs a bounded TCP connect scan against money-relevant ports, reads only small service greetings after a successful connection, and writes local Markdown and HTML reports. Use it only on systems you own or have written permission to test.
 
 ## Requirements
 
 - Python 3.9 or newer
-- The `requests` package
-- Optional local tools: `nmap`, `whois`, and `dig`/`nslookup`
-- Termux on Android aarch64 is supported; for example: `pkg install python nmap dnsutils whois`
+- Optional local tool: `whois`
+- Termux on Android aarch64 is supported
 
 ## Install
 
 ```sh
-pip install requests
+pkg install python whois
+git clone https://github.com/tailscale1313-design/blackbox-security-system.git
+cd blackbox-security-system
 chmod +x money.py
 ```
 
-## Usage
+No `requests` package or API key is required.
 
-The tool accepts exactly one target positional argument, plus the documented flags:
+## Usage
 
 ```sh
 python3 money.py example.com
-python3 money.py example.com --ports-only
-python3 money.py example.com --no-exploit
+python3 money.py 203.0.113.10
 ```
 
-Example progress output:
+The compatibility flags `--ports-only` and `--no-exploit` are accepted, but the settled v1.1.0 scope is always connect-scan-only:
+
+```sh
+python3 money.py example.com --ports-only
+```
+
+Example output:
 
 ```text
-[1/5] RECON
-[2/5] SCAN
-[3/5] VULN
-[4/5] EXPLOIT (safe proofs only)
-[5/5] REPORT
-Wrote report.md and report.html (0 finding(s))
+[1/2] RECON
+[2/2] CONNECT SCAN
+Wrote report.md and report.html (2 finding(s))
 ```
 
-The default run writes `report.md` and `report.html` in the current directory. `--ports-only` performs only RECON and SCAN and skips report generation. `--no-exploit` performs RECON, SCAN, VULN, and REPORT but skips safe proof checks.
+## Scan scope
 
-## How to read severity
+The scan covers ports 21, 22, 25, 80, 443, 3000, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9200, 11211, and 27017. It uses TCP connect mode only. Redis and Memcached greetings are bounded service checks after connection; no write command is sent and no authentication is bypassed.
 
-- **CRIT** — direct evidence of a highly damaging exposure, such as an unauthenticated secret or private key.
-- **HIGH** — a sensitive resource or service is exposed and could materially increase compromise risk.
-- **MED** — a meaningful security control is missing or a potentially sensitive endpoint is reachable.
-- **LOW** — informational exposure or an open service that should generally be restricted.
+## Reports and severity
 
-Findings are sorted CRIT, HIGH, MED, LOW. Evidence is bounded and known credential-like values are redacted in reports.
+Reports are written locally as `report.md` and `report.html`, sorted CRIT, HIGH, MED, LOW. Open money-relevant services are normally LOW for HTTP/HTTPS and MED for other services. Evidence is limited to connection status and bounded greeting text. Generated reports are ignored by Git.
 
 ## Legal note
 
-Only scan systems you own or have explicit written permission to test. Unauthorized scanning, accessing exposed data, or using discovered credentials may be illegal. This tool performs no brute force and no writes, but even ordinary requests and connect scans can trigger alerts or affect a service. You are responsible for authorization, rate limits, and interpreting results.
+Only scan systems you own or have explicit written permission to test. Even connect scans can trigger alerts or affect a service. Respect authorization, rate limits, and the target owner’s rules. You are responsible for interpreting results.
 
 ## License
 
