@@ -18,12 +18,6 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-try:
-    import requests
-except ImportError:
-    print("MoneyRecon requires the 'requests' package. Install it with: pip install requests", file=sys.stderr)
-    raise SystemExit(1)
-
 VERSION = "1.1.0"
 USER_AGENT = "MoneyRecon/1.0 (+https://github.com/moneyrecon/moneyrecon)"
 TIMEOUT = 12
@@ -274,37 +268,55 @@ def write_reports(target: str, data: dict[str, Any], findings: list[dict[str, st
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Non-invasive black-box web security auditor")
-    parser.add_argument("target", help="domain or IPv4 address")
+    parser.add_argument("target", nargs="?", help="domain or IPv4 address")
+    parser.add_argument("-t", "--target", dest="target_option", help="domain or IPv4 address")
     parser.add_argument("--ports-only", "--connect-only", dest="ports_only", action="store_true", help="run only TCP connect scan and report")
     parser.add_argument("--no-exploit", action="store_true", help="skip safe proof-of-concept checks")
     args = parser.parse_args()
-    requests.packages.urllib3.disable_warnings()  # type: ignore[attr-defined]
+    target_arg = args.target_option or args.target
+    if not target_arg:
+        print("need a target", file=sys.stderr)
+        return 1
     try:
-        target, base = normalize_target(args.target)
+        global requests
+        try:
+            import requests
+        except ImportError:
+            print("MoneyRecon requires the 'requests' package. Install it with: pip install requests", file=sys.stderr)
+            return 1
+        requests.packages.urllib3.disable_warnings()  # type: ignore[attr-defined]
+        target, base = normalize_target(target_arg)
+    except KeyboardInterrupt:
+        print("\ninterrupted; exiting cleanly", file=sys.stderr)
+        return 130
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    findings: list[dict[str, str]] = []
-    data: dict[str, Any] = {}
-    data["recon"] = phase_recon(target, base, findings)
-    data["scan"] = phase_scan(target, findings)
-    if args.ports_only:
-        print("--connect-only set; skipping VULN and EXPLOIT")
-        print("[REPORT]")
+    try:
+        findings: list[dict[str, str]] = []
+        data: dict[str, Any] = {}
+        data["recon"] = phase_recon(target, base, findings)
+        data["scan"] = phase_scan(target, findings)
+        if args.ports_only:
+            print("--connect-only set; skipping VULN and EXPLOIT")
+            print("[REPORT]")
+            write_reports(target, data, findings)
+            print(f"Wrote report.md and report.html ({len(findings)} finding(s))")
+            return 0
+        paths, _ = phase_vuln(base, findings)
+        data["vuln"] = {"path_results": paths}
+        if args.no_exploit:
+            print("--no-exploit set; skipping safe EXPLOIT proofs")
+            data["exploit"] = {"skipped": True}
+        else:
+            data["exploit"] = {"proofs": phase_exploit(base, target, paths, findings)}
+        print("[5/5] REPORT")
         write_reports(target, data, findings)
         print(f"Wrote report.md and report.html ({len(findings)} finding(s))")
         return 0
-    paths, _ = phase_vuln(base, findings)
-    data["vuln"] = {"path_results": paths}
-    if args.no_exploit:
-        print("--no-exploit set; skipping safe EXPLOIT proofs")
-        data["exploit"] = {"skipped": True}
-    else:
-        data["exploit"] = {"proofs": phase_exploit(base, target, paths, findings)}
-    print("[5/5] REPORT")
-    write_reports(target, data, findings)
-    print(f"Wrote report.md and report.html ({len(findings)} finding(s))")
-    return 0
+    except KeyboardInterrupt:
+        print("\ninterrupted; exiting cleanly", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
