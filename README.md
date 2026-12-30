@@ -1,58 +1,59 @@
 # Blackbox Security System
 
-Blackbox Security System (MoneyRecon v1.1.0) is a single-file Python 3 CLI for authorized, black-box TCP connect scanning.
+Blackbox Security System (MoneyRecon v1.1.0) is a single-file Python 3 CLI for authorized, black-box web security auditing.
 
-It is non-invasive: it does not install an agent, require root, require an API key, brute-force, send exploit payloads, probe application paths, or modify the target. It resolves the target, gathers limited certificate/WHOIS context when available, performs a bounded TCP connect scan against money-relevant ports, reads only small service greetings after a successful connection, and writes local Markdown and HTML reports. Use it only on systems you own or have written permission to test.
+It does not install an agent, require root, require an API key, brute-force, log in, upload files, or modify the target. It is suitable only for sites you own or have explicit written permission to test.
+
+## SCOPE
+
+All target web traffic is limited to **GET and HEAD requests only**. The tool never sends POST, PUT, or DELETE requests, never attempts a login, never uploads a file, never brute-forces credentials, and never writes to the target. The Redis `PING`/`INFO` checks and MongoDB `listDatabases` check are read-only socket probes performed only as safe proof-of-concept checks; they do not change target state.
+
+The default run executes all five ordered phases: RECON, SCAN, VULN, EXPLOIT (safe proofs only), and REPORT. `--connect-only` is an alias of `--ports-only`; it executes RECON and the TCP connect scan, then writes both reports without running VULN or EXPLOIT.
 
 ## Requirements
 
 - Python 3.9 or newer
-- Optional local tool: `whois`
+- `requests`
+- Optional local tools: `nmap`, `whois`, and `dig`/`nslookup`
 - Termux on Android aarch64 is supported
 
 ## Install
 
 ```sh
-pkg install python whois
+pkg install python nmap dnsutils whois
+pip install requests
 git clone https://github.com/tailscale1313-design/blackbox-security-system.git
 cd blackbox-security-system
 chmod +x money.py
 ```
 
-No `requests` package or API key is required.
-
 ## Usage
 
 ```sh
 python3 money.py example.com
-python3 money.py 203.0.113.10
-```
-
-The compatibility flags `--ports-only` and `--no-exploit` are accepted, but the settled v1.1.0 scope is always connect-scan-only:
-
-```sh
+python3 money.py example.com --connect-only
 python3 money.py example.com --ports-only
+python3 money.py example.com --no-exploit
 ```
 
 Example output:
 
 ```text
-[1/2] RECON
-[2/2] CONNECT SCAN
-Wrote report.md and report.html (2 finding(s))
+[1/5] RECON
+[2/5] SCAN
+[3/5] VULN
+[4/5] EXPLOIT (safe proofs only)
+[5/5] REPORT
+Wrote report.md and report.html (13 finding(s))
 ```
 
-## Scan scope
+## Findings and reports
 
-The scan covers ports 21, 22, 25, 80, 443, 3000, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9200, 11211, and 27017. It uses TCP connect mode only. Redis and Memcached greetings are bounded service checks after connection; no write command is sent and no authentication is bypassed.
-
-## Reports and severity
-
-Reports are written locally as `report.md` and `report.html`, sorted CRIT, HIGH, MED, LOW. Open money-relevant services are normally LOW for HTTP/HTTPS and MED for other services. Evidence is limited to connection status and bounded greeting text. Generated reports are ignored by Git.
+The tool writes `report.md` and `report.html` locally. Findings are sorted CRIT, HIGH, MED, LOW. Each finding carries a bounded evidence snippet and a one-line remediation. Known credential-like values are redacted in evidence. Generated reports are ignored by Git.
 
 ## Legal note
 
-Only scan systems you own or have explicit written permission to test. Even connect scans can trigger alerts or affect a service. Respect authorization, rate limits, and the target owner’s rules. You are responsible for interpreting results.
+Only scan systems you own or have explicit written permission to test. Even ordinary GET/HEAD requests and TCP connects can trigger alerts or affect a service. Respect authorization, rate limits, and the target owner’s rules. You are responsible for interpreting results.
 
 ## License
 
