@@ -6,7 +6,14 @@ It does not install an agent, require root, require an API key, brute-force, log
 
 ## SCOPE
 
-All target web traffic is limited to **GET and HEAD requests only**. The tool never sends POST, PUT, or DELETE requests, never attempts a login, never uploads a file, never brute-forces credentials, and never writes to the target. The Redis `PING`/`INFO` checks and MongoDB `listDatabases` check are read-only socket probes performed only as safe proof-of-concept checks; they do not change target state.
+Both operating scopes are black-box and non-invasive. Neither mode writes to the target.
+
+| Scope | Behavior | Target verbs / socket activity | Report |
+| --- | --- | --- | --- |
+| Default | All five phases: RECON, SCAN, VULN, EXPLOIT (safe proofs only), REPORT | GET and HEAD only; Redis `PING`/`INFO` and MongoDB `listDatabases` are read-only socket probes | `report.md` and `report.html` |
+| `--connect-only` / `--ports-only` | RECON, TCP connect SCAN, REPORT; stops before VULN and EXPLOIT | TCP connect scan plus bounded read-only banner checks; no target writes | `report.md` and `report.html` |
+
+For web traffic, the tool never sends POST, PUT, or DELETE requests, never attempts a login, never uploads a file, never brute-forces credentials, and never writes to the target. The Redis `PING`/`INFO` checks and MongoDB `listDatabases` check are read-only socket probes performed only as safe proof-of-concept checks; they do not change target state.
 
 The default run executes all five ordered phases: RECON, SCAN, VULN, EXPLOIT (safe proofs only), and REPORT. `--connect-only` is an alias of `--ports-only`; it executes RECON and the TCP connect scan, then writes both reports without running VULN or EXPLOIT.
 
